@@ -6,10 +6,12 @@ A custom-built mini-SIEM for a Windows and Linux home lab.
 
 ## Status
 
-- Milestone 1 (foundation): verified, 10 tests passed on Windows.
-- Milestone 2 (ingestion): code written, awaiting a test run.
+- Milestones 1-2 (foundation, ingestion): verified, 29 tests passed on Windows.
+- Milestone 3 (Linux agent): verified on Kali for failed SSH logins, invalid
+  users and sudo commands. Successful SSH login, sudo failure and new user
+  events are not yet tested on a real system.
 
-No log collection, detection or dashboard yet.
+No Windows agent, detection or dashboard yet.
 
 ## Run (Windows, PowerShell, Python 3.12+)
 
@@ -45,6 +47,34 @@ and rejected events. Agents must not resend rejected ones.
 
 Limitations: rate limits are per process and reset on restart. Do not expose the
 API to the network until TLS is configured.
+
+## Linux agent
+
+Windows (repo root), using the Host-Only adapter address:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+.venv\Scripts\python.exe scripts\make_certs.py --ip <HOST_ONLY_IP>
+cd backend
+..\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host <HOST_ONLY_IP> --port 8000 --ssl-certfile ..\certs\server.crt --ssl-keyfile ..\certs\server.key
+```
+
+Kali: copy the `agents/` folder and `certs/ca.crt` (never `server.key`), put
+`ca.crt` in `agents/linux/`, copy `agent.example.toml` to `agent.toml`, then:
+
+```bash
+python3 -m agents.linux.agent register
+python3 -m agents.linux.agent run
+```
+
+Requires Python 3.11+ and `httpx`. The user needs journal access (`adm` group).
+
+Kernel messages are dropped unless critical or a firewall packet log, and
+`rtkit-daemon` messages are ignored.
+
+Limitations: collects auth messages and warnings or worse only; history before
+the first run is skipped; journal entries deleted while the agent is stopped
+are lost; a root attacker on the endpoint can tamper with logs or the agent.
 
 ## Configuration
 
