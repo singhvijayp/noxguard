@@ -6,8 +6,10 @@ A custom-built mini-SIEM for a Windows and Linux home lab.
 
 ## Status
 
-Milestone 1 (foundation): code written, **not yet verified by a test run**.
-No event collection, detection, authentication or dashboard yet.
+- Milestone 1 (foundation): verified, 10 tests passed on Windows.
+- Milestone 2 (ingestion): code written, awaiting a test run.
+
+No log collection, detection or dashboard yet.
 
 ## Run (Windows, PowerShell, Python 3.12+)
 
@@ -23,6 +25,26 @@ cd backend
 
 - Health check: http://127.0.0.1:8000/health
 - API docs (development only): http://127.0.0.1:8000/docs
+
+## API
+
+| Method | Path | Authentication |
+|---|---|---|
+| POST | `/api/v1/agents/register` | one-time enrollment token |
+| POST | `/api/v1/agents/heartbeat` | `Authorization: Bearer <api key>` |
+| POST | `/api/v1/events` | `Authorization: Bearer <api key>` |
+
+Create an enrollment token (from `backend/`):
+
+```powershell
+..\.venv\Scripts\python.exe -m app.cli create-enrollment-token
+```
+
+Batches hold up to 500 events (5 MiB). The response lists accepted, duplicate
+and rejected events. Agents must not resend rejected ones.
+
+Limitations: rate limits are per process and reset on restart. Do not expose the
+API to the network until TLS is configured.
 
 ## Configuration
 
