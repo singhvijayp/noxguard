@@ -1,0 +1,3 @@
+# Copy to agent.toml and set the server's Host-Only IP address.
+server_url = "https://CHANGE_ME:8000"
+ca_file = "../../certs/ca.crt"

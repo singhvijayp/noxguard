@@ -10,8 +10,9 @@ A custom-built mini-SIEM for a Windows and Linux home lab.
 - Milestone 3 (Linux agent): verified on Kali for failed SSH logins, invalid
   users and sudo commands. Successful SSH login, sudo failure and new user
   events are not yet tested on a real system.
+- Milestone 4 (Windows agent): verified for failed logon, user creation, group change and PowerShell events.
 
-No Windows agent, detection or dashboard yet.
+No detection or dashboard yet.
 
 ## Run (Windows, PowerShell, Python 3.12+)
 
@@ -75,6 +76,20 @@ Kernel messages are dropped unless critical or a firewall packet log, and
 Limitations: collects auth messages and warnings or worse only; history before
 the first run is skipped; journal entries deleted while the agent is stopped
 are lost; a root attacker on the endpoint can tamper with logs or the agent.
+
+## Windows agent
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r agents\windows\requirements.txt
+Copy-Item agents\windows\agent.example.toml agents\windows\agent.toml   # set the IP
+.venv\Scripts\python.exe -m agents.windows.agent register
+.venv\Scripts\python.exe -m agents.windows.agent run
+```
+
+Reading the Security log needs an Administrator terminal (or membership of
+Event Log Readers). Events depend on Windows audit policy, and PowerShell 4104
+needs Script Block Logging. Script text is stored and may contain secrets.
+Process creation (4688) and firewall events are not collected yet.
 
 ## Configuration
 
