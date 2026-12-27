@@ -15,4 +15,7 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    rules_dir: Path = REPO_DIR / "rules"
+    agent_timeout_seconds: int = 120
+    detection_interval_seconds: int = 30  # 0 disables the background check
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'noxguard.db').as_posix()}"

@@ -11,8 +11,9 @@ A custom-built mini-SIEM for a Windows and Linux home lab.
   users and sudo commands. Successful SSH login, sudo failure and new user
   events are not yet tested on a real system.
 - Milestone 4 (Windows agent): verified for failed logon, user creation, group change and PowerShell events.
+- Milestone 5 (detection engine): 41 backend tests pass; NG-001 and NG-010 verified with real events.
 
-No detection or dashboard yet.
+No dashboard yet.
 
 ## Run (Windows, PowerShell, Python 3.12+)
 
@@ -90,6 +91,36 @@ Reading the Security log needs an Administrator terminal (or membership of
 Event Log Readers). Events depend on Windows audit policy, and PowerShell 4104
 needs Script Block Logging. Script text is stored and may contain secrets.
 Process creation (4688) and firewall events are not collected yet.
+
+## Detection rules
+
+Rules live in `rules/*.yaml`. From `backend/`:
+
+```powershell
+..\.venv\Scripts\python.exe -m app.cli alerts
+..\.venv\Scripts\python.exe -m app.cli rules
+..\.venv\Scripts\python.exe -m app.cli rules NG-001 --threshold 3
+..\.venv\Scripts\python.exe -m app.cli rules NG-009 --disable
+```
+
+| Rule | Detects | Likely false positives |
+|---|---|---|
+| NG-001 | SSH brute force (5 in 2 min) | mistyped passwords, scripts |
+| NG-002 | Windows login failures (5 in 5 min) | stale saved passwords |
+| NG-003 | success after 3 failures | user finally typing it right |
+| NG-004 | added to Administrators | planned admin changes |
+| NG-005 | new local user | software creating accounts |
+| NG-006 | suspicious PowerShell | admin scripts and installers |
+| NG-007 | port scan (15 ports in 1 min) | busy clients; needs firewall logs |
+| NG-008 | one source, 10 failures | shared or NAT address |
+| NG-009 | 500 events a minute | updates, backlog after downtime |
+| NG-010 | agent silent for 2 min | shutdown, sleep |
+| NG-011 | failed sudo | mistyped password |
+| NG-012 | sensitive sudo command | routine administration |
+
+Limitations: only events received after this version are evaluated; very late
+events may not be correlated; NG-009 uses a fixed limit, not a learned baseline;
+patterns are easy to evade by obfuscation.
 
 ## Configuration
 

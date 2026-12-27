@@ -1,0 +1,33 @@
+- id: NG-006
+  name: Suspicious PowerShell
+  description: A script block used a technique common in malicious PowerShell.
+  severity: high
+  match:
+    event_type: powershell_script
+    raw_message: {regex: '(?i)(FromBase64String|DownloadString|DownloadFile|Invoke-Expression|\bIEX\b|-EncodedCommand|-WindowStyle\s+Hidden|AmsiUtils|Invoke-Mimikatz)'}
+  suppression_seconds: 60
+
+- id: NG-007
+  name: Port scan
+  description: One address probed many different ports, seen in firewall logs.
+  severity: high
+  match: {event_type: firewall_log}
+  group_by: [agent_id, source_ip]
+  distinct: normalized_data.dest_port
+  threshold: 15
+  window_seconds: 60
+
+- id: NG-009
+  name: Unusual event volume
+  description: An endpoint produced far more events than normal (fixed limit).
+  severity: low
+  group_by: [agent_id]
+  threshold: 500
+  window_seconds: 60
+  suppression_seconds: 900
+
+- id: NG-010
+  name: Agent disconnected
+  description: An agent stopped sending heartbeats.
+  severity: high
+  type: heartbeat

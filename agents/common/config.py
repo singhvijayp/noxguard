@@ -38,12 +38,22 @@ def load_config(path: Path) -> AgentConfig:
 
 
 def save_credentials(state_dir: Path, agent_id: str, api_key: str) -> None:
+    """Write to a temporary file and flush to disk, so a crash cannot leave it empty."""
     state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    path = state_dir / "credentials.json"
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    temporary = state_dir / "credentials.tmp"
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w") as handle:
         json.dump({"agent_id": agent_id, "api_key": api_key}, handle)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, state_dir / "credentials.json")
 
 
 def load_api_key(state_dir: Path) -> str:
-    return json.loads((state_dir / "credentials.json").read_text())["api_key"]
+    path = state_dir / "credentials.json"
+    try:
+        return json.loads(path.read_text())["api_key"]
+    except FileNotFoundError:
+        raise SystemExit("Not registered. Run the register command first.") from None
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit(f"{path} is damaged. Delete it and register again.") from None

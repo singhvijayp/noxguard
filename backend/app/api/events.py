@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,7 @@ router = APIRouter(prefix="/api/v1/events", tags=["events"])
 @router.post("", response_model=IngestResult)
 def receive_events(
     batch: EventBatch,
+    request: Request,
     agent: Agent = Depends(current_agent),
     session: Session = Depends(get_session),
 ):
@@ -25,4 +26,5 @@ def receive_events(
         # The same batch arrived twice at once. A retry reports duplicates.
         session.rollback()
         raise HTTPException(503, "Conflict, retry", headers={"Retry-After": "1"}) from None
+    request.app.state.detector.events(agent.id, result.accepted)
     return result

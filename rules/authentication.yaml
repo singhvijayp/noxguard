@@ -1,0 +1,37 @@
+- id: NG-001
+  name: SSH brute force
+  description: Many failed SSH logins from one address against one host.
+  severity: high
+  match: {event_type: auth_failure, normalized_data.service: ssh}
+  group_by: [agent_id, source_ip]
+  threshold: 5
+  window_seconds: 120
+
+- id: NG-002
+  name: Repeated Windows login failures
+  description: One Windows account failed to log in repeatedly.
+  severity: medium
+  match: {event_type: auth_failure, operating_system: windows}
+  group_by: [agent_id, username]
+  threshold: 5
+  window_seconds: 300
+
+- id: NG-003
+  name: Successful login after failures
+  description: A login succeeded soon after several failures for the same account.
+  severity: high
+  type: sequence
+  preceded_by: {event_type: auth_failure}
+  match: {event_type: auth_success}
+  group_by: [agent_id, username]
+  threshold: 3
+  window_seconds: 300
+
+- id: NG-008
+  name: Repeated authentication attempts from one source
+  description: One address keeps failing to authenticate, possibly across hosts.
+  severity: medium
+  match: {event_type: [auth_failure, invalid_user]}
+  group_by: [source_ip]
+  threshold: 10
+  window_seconds: 300

@@ -1,0 +1,28 @@
+- id: NG-004
+  name: Account added to Administrators
+  description: A member was added to the local Administrators group.
+  severity: high
+  match: {event_type: group_member_added, normalized_data.is_admin_group: true}
+
+- id: NG-011
+  name: Failed sudo attempt
+  description: A user failed sudo authentication or is not allowed to use sudo.
+  severity: medium
+  match: {event_type: sudo_failure}
+  group_by: [agent_id, username]
+
+- id: NG-012
+  name: Sensitive sudo command
+  description: sudo was used on account or password files, or to set a setuid bit.
+  severity: medium
+  match:
+    event_type: sudo_command
+    normalized_data.command: {regex: '(/etc/shadow|/etc/sudoers|\bvisudo\b|\bchmod\s+(u\+s|[4-7][0-7]{3})\b|\b(useradd|adduser|usermod)\b)'}
+  group_by: [agent_id, username]
+
+- id: NG-005
+  name: New local user account
+  description: A new local account was created.
+  severity: medium
+  match: {event_type: user_created}
+  group_by: [agent_id, username]

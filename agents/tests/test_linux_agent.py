@@ -1,7 +1,7 @@
 """All log lines here are synthetic test data."""
 import pytest
 
-from agents.common.config import AgentConfig
+from agents.common.config import AgentConfig, load_api_key, save_credentials
 from agents.common.queue import EventQueue
 from agents.common.sender import AuthError, Sender
 from agents.linux.agent import collect
@@ -106,3 +106,21 @@ def test_kernel_noise_is_dropped_but_firewall_and_critical_are_kept():
     assert kernel("IN=eth1 OUT= SRC=192.0.2.5 DST=192.0.2.6 PROTO=TCP", "4")
     assert kernel("Kernel panic - not syncing", "0")
     assert to_event(entry("canary thread starving", comm="rtkit-daemon")) is None
+
+
+def test_firewall_log_only_trusted_from_kernel():
+    line = "NOXGUARD IN=eth1 OUT= SRC=192.0.2.5 DST=192.0.2.6 PROTO=TCP SPT=5 DPT=22"
+    real = to_event(entry(line, comm="", _TRANSPORT="kernel", PRIORITY="4"))
+    fake = to_event(entry(line, comm="logger"))
+    assert real["event_type"] == "firewall_log"
+    assert real["normalized_data"]["dest_port"] == 22
+    assert (real["source_ip"], real["destination_ip"]) == ("192.0.2.5", "192.0.2.6")
+    assert fake["event_type"] == "system_log"
+
+
+def test_damaged_credentials_give_a_clear_message(tmp_path):
+    save_credentials(tmp_path, "id", "key")
+    assert load_api_key(tmp_path) == "key"
+    (tmp_path / "credentials.json").write_text("")
+    with pytest.raises(SystemExit, match="damaged"):
+        load_api_key(tmp_path)

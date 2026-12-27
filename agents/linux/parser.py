@@ -85,6 +85,15 @@ def is_noise(entry: dict, message: str, priority: int) -> bool:
     return _text(entry.get("_COMM")) in NOISY_PROGRAMS
 
 
+def firewall(message: str):
+    """Return (source_ip, destination_ip, extra) from a netfilter log line."""
+    fields = dict(re.findall(r"\b(SRC|DST|DPT|PROTO)=(\S+)", message))
+    if "SRC" not in fields or not fields.get("DPT", "").isdigit():
+        return None
+    return (_ip(fields["SRC"]), _ip(fields.get("DST", "")),
+            {"dest_port": int(fields["DPT"]), "protocol": fields.get("PROTO", "")[:8]})
+
+
 def to_event(entry: dict) -> dict | None:
     cursor = entry.get("__CURSOR")
     message = _text(entry.get("MESSAGE"))[:4096]
@@ -101,6 +110,11 @@ def to_event(entry: dict) -> dict | None:
     program = _text(entry.get("_COMM"))
     event_type, category, severity, user, source_ip, extra = classify(
         program, message, priority)
+    destination_ip = None
+    packet = firewall(message) if entry.get("_TRANSPORT") == "kernel" else None
+    if packet:
+        source_ip, destination_ip, extra = packet
+        event_type, category, severity, user = "firewall_log", "network", "info", None
     extra.update({"program": program[:64], "pid": _text(entry.get("_PID"))[:16],
                   "unit": _text(entry.get("_SYSTEMD_UNIT"))[:128]})
     return {
@@ -113,6 +127,7 @@ def to_event(entry: dict) -> dict | None:
         "severity": severity,
         "username": user[:255] if user else None,
         "source_ip": source_ip,
+        "destination_ip": destination_ip,
         "raw_message": message,
         "normalized_data": extra,
     }

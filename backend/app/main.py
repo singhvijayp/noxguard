@@ -1,4 +1,5 @@
 """FastAPI application factory."""
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -11,6 +12,7 @@ from app.core.config import Settings
 from app.core.middleware import BodyLimitMiddleware
 from app.core.rate_limit import RateLimiter
 from app.db.session import build_engine
+from app.detection.service import Detector
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,21 +23,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     engine = build_engine(settings.database_url)
 
+    detector = Detector(engine, settings.rules_dir)
+
+    async def watch_agents():
+        # Wait one timeout first, so a server restart does not raise false alerts.
+        await asyncio.sleep(settings.agent_timeout_seconds)
+        while True:
+            await asyncio.to_thread(detector.heartbeats, settings.agent_timeout_seconds)
+            await asyncio.sleep(settings.detection_interval_seconds)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        detector.sync()
+        task = (asyncio.create_task(watch_agents())
+                if settings.detection_interval_seconds > 0 else None)
         yield
+        if task:
+            task.cancel()
         engine.dispose()
 
     dev = settings.environment == "development"
     app = FastAPI(
         title="NOXGUARD",
-        version="0.2.0",
+        version="0.3.0",
         lifespan=lifespan,
         docs_url="/docs" if dev else None,
         redoc_url=None,
         openapi_url="/openapi.json" if dev else None,
     )
     app.state.engine = engine
+    app.state.detector = detector
     app.state.limiter = RateLimiter()
     app.add_middleware(BodyLimitMiddleware, max_bytes=5 * 1024 * 1024)
 
