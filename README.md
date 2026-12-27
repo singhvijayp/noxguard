@@ -21,7 +21,7 @@ correlation, threat detection, investigation and secure application design.
 | 3. Linux agent | Verified on Kali: failed SSH logins, invalid users, sudo commands |
 | 4. Windows agent | Verified: failed logon, user creation, group change, PowerShell |
 | 5. Detection engine | Tested; SSH brute force and agent disconnect verified live |
-| 6. Alert and incident management | Written, awaiting a test run |
+| 6. Alert and incident management | Done; alert and incident creation verified live |
 | 7. SOC dashboard | Done; verified with live Kali data |
 | 8. Threat intelligence and hardening | Not started |
 | 9. Testing and deployment | Not started |
