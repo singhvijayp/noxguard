@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api import agents, events, health
+from app.api import agents, alerts, auth, events, health, incidents, rules
 from app.core.config import Settings
 from app.core.middleware import BodyLimitMiddleware
 from app.core.rate_limit import RateLimiter
@@ -45,7 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     dev = settings.environment == "development"
     app = FastAPI(
         title="NOXGUARD",
-        version="0.3.0",
+        version="0.4.0",
         lifespan=lifespan,
         docs_url="/docs" if dev else None,
         redoc_url=None,
@@ -53,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.engine = engine
     app.state.detector = detector
+    app.state.settings = settings
     app.state.limiter = RateLimiter()
     app.add_middleware(BodyLimitMiddleware, max_bytes=5 * 1024 * 1024)
 
@@ -63,6 +64,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                    for e in error.errors()]
         return JSONResponse({"detail": details}, status_code=422)
 
-    for module in (health, agents, events):
+    for module in (health, agents, events, auth, alerts, incidents, rules):
         app.include_router(module.router)
     return app

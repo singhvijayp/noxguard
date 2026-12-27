@@ -1,17 +1,22 @@
 """Administrative commands, run on the server itself."""
 import argparse
+import getpass
+import re
 from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
+from app.core.auth import hash_password
+from app.core.config import REPO_DIR, Settings
 from app.core.security import hash_secret, new_secret
 from app.db.base import utcnow
 from app.db.session import build_engine
 from app.detection.engine import sync_rules
 from app.detection.rules import load_rules
-from app.models import Alert, AlertEvent, AuditLog, DetectionRule, EnrollmentToken
+from app.models import Alert, AlertEvent, AuditLog, DetectionRule, EnrollmentToken, User
+from app.models.enums import ROLES
+from app.services.audit import audit
 
 
 def create_enrollment_token(database_url: str, minutes: int) -> str:
@@ -25,6 +30,34 @@ def create_enrollment_token(database_url: str, minutes: int) -> str:
         session.commit()
     engine.dispose()
     return token
+
+
+def create_user(database_url: str, username: str, password: str, role: str) -> None:
+    if not re.fullmatch(r"[A-Za-z0-9._-]{3,64}", username):
+        raise SystemExit("Username: 3-64 letters, digits, dot, dash or underscore")
+    if not 12 <= len(password) <= 128:
+        raise SystemExit("Password must be 12 to 128 characters")
+    engine = build_engine(database_url)
+    with Session(engine) as session:
+        if session.scalar(select(User).where(User.username == username)):
+            raise SystemExit("That user already exists")
+        user = User(username=username, password_hash=hash_password(password), role=role)
+        session.add(user)
+        session.flush()
+        audit(session, None, "user.created", "user", user.id, role=role)
+        session.commit()
+    engine.dispose()
+
+
+def init_secret(env_file=REPO_DIR / ".env") -> None:
+    text = env_file.read_text(encoding="utf-8") if env_file.exists() else ""
+    if re.search(r"^NOXGUARD_JWT_SECRET=", text, re.MULTILINE):
+        print("A secret is already set.")
+        return
+    separator = "" if not text or text.endswith("\n") else "\n"
+    env_file.write_text(f"{text}{separator}NOXGUARD_JWT_SECRET={new_secret()}\n",
+                        encoding="utf-8")
+    print("Login secret added to", env_file)
 
 
 def show_alerts(session: Session) -> None:
@@ -74,6 +107,10 @@ def main() -> None:
     token.add_argument("--minutes", type=int, default=60, choices=range(1, 1441),
                        metavar="1-1440")
     commands.add_parser("alerts")
+    commands.add_parser("init-secret")
+    user = commands.add_parser("create-user")
+    user.add_argument("username")
+    user.add_argument("--role", choices=ROLES, default="viewer")
     rules = commands.add_parser("rules")
     rules.add_argument("rule_id", nargs="?")
     switch = rules.add_mutually_exclusive_group()
@@ -81,7 +118,17 @@ def main() -> None:
     switch.add_argument("--disable", action="store_true")
     rules.add_argument("--threshold", type=int)
     args = parser.parse_args()
+    if args.command == "init-secret":
+        init_secret()
+        return
     url = Settings().database_url
+    if args.command == "create-user":
+        password = getpass.getpass("Password (12+ characters): ")
+        if password != getpass.getpass("Repeat password: "):
+            raise SystemExit("Passwords do not match")
+        create_user(url, args.username, password, args.role)
+        print("Created", args.role, args.username)
+        return
     if args.command == "create-enrollment-token":
         print(create_enrollment_token(url, args.minutes))
         return

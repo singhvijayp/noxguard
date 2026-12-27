@@ -78,3 +78,12 @@ def test_disconnection_alerts_once_per_outage(client):
     client.app.state.detector.heartbeats(120)
     client.app.state.detector.heartbeats(120)
     assert alerts(client) == [("new", 0)]
+
+
+def test_false_positive_is_not_raised_again_at_once(client):
+    failures(client, 5)
+    with Session(client.app.state.engine) as session:
+        session.scalar(select(Alert)).status = "false_positive"
+        session.commit()
+    failures(client, 2, start=5)
+    assert alerts(client) == [("false_positive", 5)]

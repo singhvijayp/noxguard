@@ -7,10 +7,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.auth import read_token
 from app.core.security import hash_secret
-from app.models import Agent
+from app.models import Agent, User
 
-bearer = HTTPBearer(auto_error=False, description="Agent API key")
+bearer = HTTPBearer(auto_error=False, scheme_name="AgentKey", description="Agent API key")
+user_bearer = HTTPBearer(auto_error=False, scheme_name="UserToken",
+                         description="Token from /api/v1/auth/login")
 
 
 def get_session(request: Request) -> Iterator[Session]:
@@ -48,3 +51,39 @@ def current_agent(
         raise HTTPException(401, "Invalid credentials", headers={"WWW-Authenticate": "Bearer"})
     limit(request, f"agent:{agent.id}", 120)
     return agent
+
+
+def jwt_secret(request: Request) -> str:
+    secret = request.app.state.settings.jwt_secret
+    if secret is None:
+        raise HTTPException(503, "Login is not configured: set NOXGUARD_JWT_SECRET")
+    return secret.get_secret_value()
+
+
+def current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(user_bearer),
+    session: Session = Depends(get_session),
+) -> User:
+    user_id = None
+    if credentials:
+        user_id = read_token(credentials.credentials, jwt_secret(request))
+    # Role and active flag come from the database, so changes apply at once.
+    user = session.get(User, user_id) if user_id else None
+    if user is None or not user.is_active:
+        raise HTTPException(401, "Not authenticated", headers={"WWW-Authenticate": "Bearer"})
+    return user
+
+
+def require(*roles: str):
+    def check(user: User = Depends(current_user)) -> User:
+        if user.role not in roles:
+            raise HTTPException(403, "Your role does not allow this")
+        return user
+
+    return check
+
+
+can_read = require("admin", "analyst", "viewer")
+can_write = require("admin", "analyst")
+admin_only = require("admin")
