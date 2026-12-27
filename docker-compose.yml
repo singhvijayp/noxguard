@@ -1,0 +1,15 @@
+services:
+  server:
+    build: .
+    env_file: .env
+    environment:
+      NOXGUARD_DATABASE_URL: sqlite:////data/noxguard.db
+      NOXGUARD_ENVIRONMENT: production
+    ports:
+      - "${NOXGUARD_BIND_IP:?set NOXGUARD_BIND_IP to the server address}:8000:8000"
+    volumes:
+      - ./certs:/certs:ro
+      - noxguard-data:/data
+    restart: unless-stopped
+volumes:
+  noxguard-data:

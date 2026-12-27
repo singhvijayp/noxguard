@@ -20,11 +20,11 @@ correlation, threat detection, investigation and secure application design.
 | 2. Event ingestion | Done and tested |
 | 3. Linux agent | Verified on Kali: failed SSH logins, invalid users, sudo commands |
 | 4. Windows agent | Verified: failed logon, user creation, group change, PowerShell |
-| 5. Detection engine | Tested; SSH brute force and agent disconnect verified live |
+| 5. Detection engine | Done; all 12 rules verified live |
 | 6. Alert and incident management | Done; alert and incident creation verified live |
 | 7. SOC dashboard | Done; verified with live Kali data |
 | 8. Threat intelligence and hardening | Done; reputation lookup not tried with a real key |
-| 9. Testing and deployment | Not started |
+| 9. Testing and deployment | Done; all 12 rules tested, Docker tested with the Windows agent |
 
 ## Features
 
@@ -36,14 +36,16 @@ correlation, threat detection, investigation and secure application design.
 - YAML detection rules: threshold, sequence, distinct-count and heartbeat
 - Alert grouping and suppression to prevent alert floods
 - Command-line view of alerts and rule settings
-- Web dashboard: overview, live events, alerts, incidents, endpoints, rules, analytics
+- Web dashboard: overview, live events, alerts, incidents, endpoints, rules,
+  analytics, threat intelligence and settings, with live updates
+- Suspicious source analysis with optional AbuseIPDB reputation
 - Dashboard logins (Argon2, JWT) with admin, analyst and viewer roles
 - Alert workflow, incidents, notes, evidence references and an audit trail
 
 ## Technology stack
 
 Python 3.12+, FastAPI, Uvicorn, SQLAlchemy, Alembic, Pydantic, SQLite, HTTPX,
-argon2-cffi, PyJWT, pywin32, journald, PyYAML, cryptography, pytest.
+argon2-cffi, PyJWT, HTML, CSS, JavaScript, Chart.js, pywin32, journald, PyYAML, cryptography, pytest.
 
 ## Architecture
 
@@ -57,6 +59,10 @@ flowchart LR
     R[YAML rules] --> D
     H[Heartbeat check] --> D
     D --> A[Alerts]
+    A --> I[Incidents]
+    DB --> UI[Dashboard]
+    A --> UI
+    I --> UI
 ```
 
 Agents only send data. They never run commands received from the server.
@@ -67,7 +73,9 @@ Agents only send data. They never run commands received from the server.
 backend/    API, database models, migrations, detection engine, tests
 agents/     common, linux and windows agents, tests
 rules/      detection rules (YAML)
-scripts/    lab certificate generator
+scripts/    certificate generator and lab port scan
+frontend/   dashboard (no framework)
+docs/       validation, deployment and hardening notes
 certs/      generated certificates (never committed)
 ```
 
@@ -166,7 +174,7 @@ New-Item $k -Force
 Set-ItemProperty $k -Name EnableScriptBlockLogging -Value 1
 ```
 
-### Firewall logs for port-scan detection (Kali, not yet tested)
+### Firewall logs for port-scan detection (Kali)
 
 Replace `eth1` with your Host-Only interface.
 
@@ -269,13 +277,21 @@ Automated tests use synthetic data. "Verified" in the status table means real
 events from the lab. Run attack simulations only on machines you own or are
 authorized to test.
 
+## More documentation
+
+- [Detection validation](docs/validation.md)
+- [Docker deployment](docs/deployment.md)
+- [Threat intelligence and hardening](docs/hardening.md)
+
 ## Screenshots
 
-To be added.
+![Overview](docs/screenshots/overview.png)
+![Live events](docs/screenshots/events.png)
+![Alert investigation](docs/screenshots/alert.png)
+![Incident](docs/screenshots/incident.png)
 
 ## Known limitations
 
-- No settings or threat intelligence page yet; users are managed from the command line.
 - Tokens cannot be revoked individually; disable the user instead.
 - Rate limits are per server process and reset on restart.
 - Very late events may not be correlated; only newly received events are evaluated.
@@ -291,4 +307,4 @@ To be added.
 ## Future improvements
 
 PostgreSQL support, baseline-based anomaly detection, process creation events,
-Docker deployment and running agents as system services.
+Windows agent as a service and token revocation.
