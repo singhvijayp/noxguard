@@ -283,3 +283,53 @@ export async function analytics(refresh) {
     panel("Detection rule performance", table(["Rule", "Name", "Alerts", "False positives"],
       s.rules.map((r) => ({ item: r, cells: [r.rule_id, r.name, r.alerts, r.false_positives] }))))];
 }
+
+export async function intel(refresh) {
+  const data = await api("/intel/sources");
+  const check = (ip) => el("button", { onclick: guard(async () => {
+    const r = await api("/intel/lookup", { method: "POST", body: { ip } });
+    openDrawer(`Reputation of ${r.ip}`, facts([["Abuse score (0-100)", r.score], ["Reports (90 days)", r.reports],
+      ["Country", r.country], ["ISP", r.isp], ["Last reported", r.last_reported ? when(r.last_reported) : "never"]]),
+      el("p", {}, "Source: AbuseIPDB community reports. A low score does not prove an address is safe."));
+  }) }, "Check");
+  return [
+    el("p", {}, data.reputation_enabled
+      ? "Reputation lookups are on. Only public addresses are sent to AbuseIPDB."
+      : "Reputation lookups are off (no API key). The analysis below uses only your own events."),
+    table(["Source IP", "Scope", "Failures", "Successes", "Firewall", "Hosts", "Alerts", "Last seen", ""],
+      data.sources.map((s) => ({ item: s, cells: [s.ip, s.scope, s.failures, s.successes, s.firewall, s.hosts,
+        s.alerts, when(s.last_seen),
+        data.reputation_enabled && s.scope === "public" && canWrite() ? check(s.ip) : ""] }))),
+  ];
+}
+
+const ROLES = ["viewer", "analyst", "admin"];
+
+export async function settings(refresh) {
+  const [users, system] = await Promise.all([api("/users"), api("/system")]);
+  const save = (path, method, body) => guard(async () => {
+    await api(path, { method, body: body() });
+    await refresh();
+  });
+  const name = el("input", { placeholder: "Username", maxlength: 64, autocomplete: "off", "aria-label": "Username" });
+  const password = el("input", { type: "password", placeholder: "Password (12+)", maxlength: 128, autocomplete: "new-password", "aria-label": "Password" });
+  const role = el("select", { "aria-label": "Role" }, ROLES.map((r) => el("option", { value: r }, r)));
+  const roleSelect = (u) => {
+    const node = el("select", { "aria-label": `Role of ${u.username}` }, ROLES.map((r) => el("option", { value: r }, r)));
+    node.value = u.role;
+    node.addEventListener("change", save(`/users/${u.id}`, "PATCH", () => ({ role: node.value })));
+    return node;
+  };
+  return [
+    panel("Dashboard users", table(["Username", "Role", "State", ""], users.map((u) => ({ item: u, cells: [
+      u.username, roleSelect(u), u.is_active ? "Active" : "Disabled",
+      el("button", { onclick: save(`/users/${u.id}`, "PATCH", () => ({ is_active: !u.is_active })) },
+        u.is_active ? "Disable" : "Enable")] }))),
+      el("div", { class: "bar" }, name, password, role,
+        el("button", { onclick: save("/users", "POST", () => ({ username: name.value, password: password.value, role: role.value })) }, "Add user"))),
+    panel("Roles", facts([["viewer", "Read events, alerts, incidents and rules"],
+      ["analyst", "Also work on alerts and incidents"], ["admin", "Also change rules, agents and users"]])),
+    panel("System", facts(Object.entries(system).map(([k, v]) => [k.replaceAll("_", " "), String(v)]))),
+    panel("Agents", el("p", {}, "Manage agents on the ", el("a", { href: "#endpoints" }, "Endpoints"), " page. New agents need an enrollment token from the server command line.")),
+  ];
+}

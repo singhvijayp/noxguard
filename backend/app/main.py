@@ -10,13 +10,19 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
-    agents, alerts, auth, dashboard, events, health, incidents, live, rules,
+    admin, agents, alerts, auth, dashboard, events, health, incidents, intel, live, rules,
 )
 from app.core.config import REPO_DIR, Settings
 from app.core.middleware import BodyLimitMiddleware
 from app.core.rate_limit import RateLimiter
 from app.db.session import build_engine
 from app.detection.service import Detector
+
+
+def quiet_resets(loop, context) -> None:
+    """Browsers dropping TLS connections cause noisy tracebacks on Windows."""
+    if not isinstance(context.get("exception"), ConnectionResetError):
+        loop.default_exception_handler(context)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -38,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        asyncio.get_running_loop().set_exception_handler(quiet_resets)
         detector.sync()
         task = (asyncio.create_task(watch_agents())
                 if settings.detection_interval_seconds > 0 else None)
@@ -49,7 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     dev = settings.environment == "development"
     app = FastAPI(
         title="NOXGUARD",
-        version="0.5.0",
+        version="0.6.0",
         lifespan=lifespan,
         docs_url="/docs" if dev else None,
         redoc_url=None,
@@ -58,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.detector = detector
     app.state.settings = settings
+    app.state.intel_cache = {}
     app.state.limiter = RateLimiter()
     app.add_middleware(BodyLimitMiddleware, max_bytes=5 * 1024 * 1024)
 
@@ -68,7 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                    for e in error.errors()]
         return JSONResponse({"detail": details}, status_code=422)
 
-    for module in (health, agents, events, auth, alerts, incidents, rules, dashboard, live):
+    for module in (health, agents, events, auth, alerts, incidents, rules, dashboard, live, intel, admin):
         app.include_router(module.router)
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

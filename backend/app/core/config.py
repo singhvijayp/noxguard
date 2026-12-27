@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'noxguard.db').as_posix()}"
     jwt_secret: SecretStr | None = None
     token_minutes: int = 60
+    abuseipdb_api_key: SecretStr | None = None  # optional
+
+    @field_validator("abuseipdb_api_key")
+    @classmethod
+    def blank_is_unset(cls, value):
+        return value if value and value.get_secret_value().strip() else None
 
     @field_validator("jwt_secret")
     @classmethod

@@ -1,0 +1,22 @@
+# Runs the agent as an unprivileged user. Replace CHANGE_USER and the path.
+# Register the agent once, by hand, before enabling this service.
+[Unit]
+Description=NOXGUARD Linux agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=CHANGE_USER
+SupplementaryGroups=systemd-journal
+WorkingDirectory=/home/CHANGE_USER/Desktop/noxguard
+ExecStart=/usr/bin/python3 -m agents.linux.agent run
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/CHANGE_USER/.noxguard-agent
+
+[Install]
+WantedBy=multi-user.target

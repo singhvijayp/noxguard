@@ -5,6 +5,7 @@ import * as views from "/js/views.js";
 const PAGES = {
   overview: "Overview", events: "Live events", alerts: "Alerts", incidents: "Incidents",
   endpoints: "Endpoints", rules: "Detection rules", analytics: "Analytics",
+  intel: "Threat intel", settings: "Settings",
 };
 const AUTO_REFRESH = new Set(["overview", "events", "alerts", "incidents", "endpoints"]);
 const byId = (id) => document.getElementById(id);
@@ -53,6 +54,7 @@ function start() {
   byId("login").hidden = true;
   byId("shell").hidden = false;
   byId("who").textContent = session.role;
+  byId("settings-link").hidden = session.role !== "admin";
   addEventListener("hashchange", () => { closeDrawer(); render(); });
   // Connection status of endpoints changes with time, not only with new data.
   setInterval(() => { if (["overview", "endpoints"].includes(current()) && !busy()) render(); }, 30_000);

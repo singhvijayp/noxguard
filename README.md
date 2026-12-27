@@ -23,7 +23,7 @@ correlation, threat detection, investigation and secure application design.
 | 5. Detection engine | Tested; SSH brute force and agent disconnect verified live |
 | 6. Alert and incident management | Done; alert and incident creation verified live |
 | 7. SOC dashboard | Done; verified with live Kali data |
-| 8. Threat intelligence and hardening | Not started |
+| 8. Threat intelligence and hardening | Done; reputation lookup not tried with a real key |
 | 9. Testing and deployment | Not started |
 
 ## Features

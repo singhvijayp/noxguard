@@ -7,6 +7,8 @@ from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.db.base import utcnow
 
+USERNAME_PATTERN = r"^[A-Za-z0-9._-]{3,64}$"
+PASSWORD_MIN, PASSWORD_MAX = 12, 128
 _hasher = PasswordHasher()
 # Verified when a user does not exist, so both failures take similar time.
 DUMMY_HASH = _hasher.hash("noxguard-placeholder-password")

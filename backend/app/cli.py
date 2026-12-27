@@ -4,17 +4,19 @@ import getpass
 import re
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.core.auth import hash_password
+from app.core.auth import PASSWORD_MAX, PASSWORD_MIN, USERNAME_PATTERN, hash_password
 from app.core.config import REPO_DIR, Settings
 from app.core.security import hash_secret, new_secret
 from app.db.base import utcnow
 from app.db.session import build_engine
 from app.detection.engine import sync_rules
 from app.detection.rules import load_rules
-from app.models import Alert, AlertEvent, AuditLog, DetectionRule, EnrollmentToken, User
+from app.models import (
+    Alert, AlertEvent, AuditLog, DetectionRule, EnrollmentToken, Event, User,
+)
 from app.models.enums import ROLES
 from app.services.audit import audit
 
@@ -33,9 +35,9 @@ def create_enrollment_token(database_url: str, minutes: int) -> str:
 
 
 def create_user(database_url: str, username: str, password: str, role: str) -> None:
-    if not re.fullmatch(r"[A-Za-z0-9._-]{3,64}", username):
+    if not re.fullmatch(USERNAME_PATTERN, username):
         raise SystemExit("Username: 3-64 letters, digits, dot, dash or underscore")
-    if not 12 <= len(password) <= 128:
+    if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
         raise SystemExit("Password must be 12 to 128 characters")
     engine = build_engine(database_url)
     with Session(engine) as session:
@@ -58,6 +60,23 @@ def init_secret(env_file=REPO_DIR / ".env") -> None:
     env_file.write_text(f"{text}{separator}NOXGUARD_JWT_SECRET={new_secret()}\n",
                         encoding="utf-8")
     print("Login secret added to", env_file)
+
+
+def purge_events(database_url: str, days: int) -> int:
+    """Delete old events, keeping every event that is evidence for an alert."""
+    if days < 1:
+        raise SystemExit("--days must be at least 1")
+    engine = build_engine(database_url)
+    with Session(engine) as session:
+        removed = session.execute(
+            delete(Event).where(
+                Event.received_at < utcnow() - timedelta(days=days),
+                Event.id.not_in(select(AlertEvent.event_id)))
+            .execution_options(synchronize_session=False)).rowcount
+        audit(session, None, "events.purged", "events", "all", days=days, removed=removed)
+        session.commit()
+    engine.dispose()
+    return removed
 
 
 def show_alerts(session: Session) -> None:
@@ -107,6 +126,8 @@ def main() -> None:
     token.add_argument("--minutes", type=int, default=60, choices=range(1, 1441),
                        metavar="1-1440")
     commands.add_parser("alerts")
+    purge = commands.add_parser("purge")
+    purge.add_argument("--days", type=int, required=True)
     commands.add_parser("init-secret")
     user = commands.add_parser("create-user")
     user.add_argument("username")
@@ -122,6 +143,9 @@ def main() -> None:
         init_secret()
         return
     url = Settings().database_url
+    if args.command == "purge":
+        print("Removed", purge_events(url, args.days), "event(s)")
+        return
     if args.command == "create-user":
         password = getpass.getpass("Password (12+ characters): ")
         if password != getpass.getpass("Repeat password: "):
