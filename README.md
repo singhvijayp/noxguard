@@ -21,8 +21,8 @@ correlation, threat detection, investigation and secure application design.
 | 3. Linux agent | Verified on Kali: failed SSH logins, invalid users, sudo commands |
 | 4. Windows agent | Verified: failed logon, user creation, group change, PowerShell |
 | 5. Detection engine | Tested; SSH brute force and agent disconnect verified live |
-| 6. Alert and incident management | Done; alert and incident creation verified live |
-| 7. SOC dashboard | Not started |
+| 6. Alert and incident management | Written, awaiting a test run |
+| 7. SOC dashboard | Done; verified with live Kali data |
 | 8. Threat intelligence and hardening | Not started |
 | 9. Testing and deployment | Not started |
 
@@ -36,6 +36,7 @@ correlation, threat detection, investigation and secure application design.
 - YAML detection rules: threshold, sequence, distinct-count and heartbeat
 - Alert grouping and suppression to prevent alert floods
 - Command-line view of alerts and rule settings
+- Web dashboard: overview, live events, alerts, incidents, endpoints, rules, analytics
 - Dashboard logins (Argon2, JWT) with admin, analyst and viewer roles
 - Alert workflow, incidents, notes, evidence references and an audit trail
 
@@ -198,6 +199,17 @@ Alert states: new, acknowledged, investigating, resolved, false positive.
 Incident states: open, investigating, resolved, closed. Resolving needs a
 written resolution, and closed incidents cannot be changed.
 
+## Dashboard
+
+Download Chart.js once (from the repository root):
+
+```powershell
+Invoke-WebRequest https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.js -OutFile frontend\vendor\chart.umd.js
+```
+
+Start the server and open `https://<server address>:8000/`. Sign in with an
+account created by `app.cli create-user`.
+
 ## Alerts and rules
 
 From `backend/`:
@@ -259,11 +271,11 @@ authorized to test.
 
 ## Screenshots
 
-To be added with the dashboard (Milestone 7).
+To be added.
 
 ## Known limitations
 
-- No dashboard yet.
+- No settings or threat intelligence page yet; users are managed from the command line.
 - Tokens cannot be revoked individually; disable the user instead.
 - Rate limits are per server process and reset on restart.
 - Very late events may not be correlated; only newly received events are evaluated.

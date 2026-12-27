@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NOXGUARD</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <section id="login" hidden>
+    <form id="login-form">
+      <h1>NOXGUARD</h1>
+      <p>See the Threat. Stop the Breach.</p>
+      <label>Username <input name="username" autocomplete="username" required maxlength="64"></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button type="submit">Sign in</button>
+      <p id="login-error" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="shell" hidden>
+    <nav>
+      <div class="brand">NOXGUARD</div>
+      <a href="#overview">Overview</a>
+      <a href="#events">Live events</a>
+      <a href="#alerts">Alerts</a>
+      <a href="#incidents">Incidents</a>
+      <a href="#endpoints">Endpoints</a>
+      <a href="#rules">Detection rules</a>
+      <a href="#analytics">Analytics</a>
+    </nav>
+    <header>
+      <h2 id="title"></h2>
+      <span id="live" class="badge">offline</span>
+      <span id="who"></span>
+      <button id="logout">Sign out</button>
+    </header>
+    <p id="error" role="alert"></p>
+    <main id="view"></main>
+    <aside id="drawer" hidden></aside>
+  </div>
+
+  <script src="/vendor/chart.umd.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

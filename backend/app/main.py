@@ -1,14 +1,18 @@
 """FastAPI application factory."""
 import asyncio
 import logging
+import mimetypes
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
-from app.api import agents, alerts, auth, events, health, incidents, rules
-from app.core.config import Settings
+from app.api import (
+    agents, alerts, auth, dashboard, events, health, incidents, live, rules,
+)
+from app.core.config import REPO_DIR, Settings
 from app.core.middleware import BodyLimitMiddleware
 from app.core.rate_limit import RateLimiter
 from app.db.session import build_engine
@@ -45,7 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     dev = settings.environment == "development"
     app = FastAPI(
         title="NOXGUARD",
-        version="0.4.0",
+        version="0.5.0",
         lifespan=lifespan,
         docs_url="/docs" if dev else None,
         redoc_url=None,
@@ -64,6 +68,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                    for e in error.errors()]
         return JSONResponse({"detail": details}, status_code=422)
 
-    for module in (health, agents, events, auth, alerts, incidents, rules):
+    for module in (health, agents, events, auth, alerts, incidents, rules, dashboard, live):
         app.include_router(module.router)
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        if request.url.path != "/docs":  # Swagger needs its own external scripts
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; connect-src 'self'; object-src 'none'; "
+                "base-uri 'none'; frame-ancestors 'none'")
+        return response
+
+    frontend = REPO_DIR / "frontend"
+    if frontend.is_dir():
+        # Some Windows registries map .js to text/plain, which blocks scripts.
+        mimetypes.add_type("text/javascript", ".js")
+        app.mount("/", StaticFiles(directory=frontend, html=True), name="dashboard")
     return app

@@ -1,0 +1,67 @@
+:root {
+  --bg: #0b1220; --surface: #141b29; --raised: #1c2535; --line: #29344a;
+  --text: #d9e1ee; --muted: #8b99b0; --accent: #22d3ee;
+  --critical: #ff5d6c; --high: #ff9447; --medium: #f2c94c; --low: #5aa9ff; --info: #8b99b0;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3 { margin: 0; font-weight: 600; }
+h2 { font-size: 18px; margin-right: auto; }
+h3 { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+a { color: var(--accent); text-decoration: none; }
+input, select, textarea, button {
+  background: var(--raised); color: var(--text); border: 1px solid var(--line);
+  border-radius: 4px; padding: 6px 10px; font: inherit;
+}
+button { cursor: pointer; }
+button:hover, :focus-visible { border-color: var(--accent); outline: none; }
+textarea { width: 100%; min-height: 70px; font-family: Consolas, monospace; font-size: 12px; }
+
+#login { display: grid; place-items: center; min-height: 100vh; }
+#login form { width: 320px; display: grid; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 28px; }
+#login h1 { color: var(--accent); letter-spacing: 3px; }
+#login p { margin: 0; color: var(--muted); }
+#login label { display: grid; gap: 4px; }
+#login-error, #error { color: var(--critical) !important; }
+
+#shell { display: grid; grid-template: "nav header" auto "nav error" auto "nav main" 1fr / 190px minmax(0, 1fr); min-height: 100vh; }
+nav { grid-area: nav; background: var(--surface); border-right: 1px solid var(--line); padding: 14px 0; }
+nav a { display: block; padding: 8px 18px; color: var(--text); border-left: 3px solid transparent; }
+nav a[aria-current] { border-left-color: var(--accent); background: var(--raised); color: var(--accent); }
+.brand { padding: 0 18px 16px; font-weight: 700; letter-spacing: 2px; color: var(--accent); }
+header { grid-area: header; display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+#error { grid-area: error; margin: 0; padding: 0 20px; }
+main { grid-area: main; padding: 16px 20px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.card, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+.card b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.card span { color: var(--muted); font-size: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.chart { position: relative; height: 230px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-size: 12px; font-weight: 600; }
+tr.click { cursor: pointer; }
+tr.click:hover { background: var(--raised); }
+td.message { max-width: 460px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, monospace; font-size: 12px; }
+.badge { display: inline-block; padding: 1px 8px; border: 1px solid currentColor; border-radius: 3px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.critical { color: var(--critical); } .high { color: var(--high); } .medium { color: var(--medium); }
+.low { color: var(--low); } .info { color: var(--info); }
+.connected, .online { color: var(--accent); } .disconnected { color: var(--high); }
+
+aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 100%); overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 24px #0008; padding: 18px; display: grid; gap: 12px; align-content: start; }
+pre { margin: 0; white-space: pre-wrap; word-break: break-all; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px; font-size: 12px; }
+dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 10px; margin: 0; }
+dt { color: var(--muted); } dd { margin: 0; word-break: break-all; }
+
+@media (max-width: 800px) {
+  #shell { grid-template: "nav" auto "header" auto "error" auto "main" 1fr / minmax(0, 1fr); }
+  nav { display: flex; overflow-x: auto; padding: 0; }
+  nav a { white-space: nowrap; }
+  .brand { display: none; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
